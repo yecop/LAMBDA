@@ -4,3 +4,4 @@ sql/*.sql
 __pycache__/
 salida_local/ 
 sql/*.db
+infra/terraform/build/ 
