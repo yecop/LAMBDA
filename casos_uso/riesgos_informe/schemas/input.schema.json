@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SolicitudInformeRiesgo",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["empresa_hash", "enfoque", "periodo", "formato"],
+  "properties": {
+    "empresa_hash": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$",
+      "description": "Hash SHA-256 de la entidad cliente a evaluar"
+    },
+    "enfoque": {
+      "type": "string",
+      "enum": ["integral", "clientes", "proveedores", "empleados"],
+      "description": "Ámbito de análisis solicitado por el oficial de cumplimiento"
+    },
+    "periodo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ano", "mes_inicio", "mes_fin"],
+      "properties": {
+        "ano": { "type": "integer", "minimum": 2020, "maximum": 2035 },
+        "mes_inicio": { "type": "integer", "minimum": 1, "maximum": 12 },
+        "mes_fin": { "type": "integer", "minimum": 1, "maximum": 12 }
+      }
+    },
+    "formato": {
+      "type": "string",
+      "enum": ["json", "pdf"],
+      "default": "json"
+    }
+  }
+}

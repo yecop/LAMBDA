@@ -1,0 +1,6 @@
+.venv/ 
+.env 
+sql/*.sql 
+__pycache__/
+salida_local/ 
+sql/*.db

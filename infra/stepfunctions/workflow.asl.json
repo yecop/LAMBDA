@@ -1,0 +1,126 @@
+{
+  "Comment": "Orquestación de Informe de Riesgos con Validación Determinista y Aprobación Humana",
+  "StartAt": "ConsultarDatosAnonimizados",
+  "States": {
+    "ConsultarDatosAnonimizados": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${LambdaConsultasArn}",
+        "Payload": {
+          "query_name.$": "$.query_name",
+          "params.$": "$.params"
+        }
+      },
+      "ResultSelector": {
+        "statusCode.$": "$.Payload.statusCode",
+        "datos_fuente.$": "$.Payload.datos_fuente_no_confiables"
+      },
+      "ResultPath": "$.resultado_bd",
+      "Retry": [
+        {
+          "ErrorEquals": ["States.TaskFailed"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Next": "InvocarAgenteBedrock"
+    },
+    "InvocarAgenteBedrock": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${LambdaAgenteArn}",
+        "Payload": {
+          "metadatos_solicitud.$": "$.solicitud",
+          "datos_fuente.$": "$.resultado_bd.datos_fuente"
+        }
+      },
+      "ResultSelector": {
+        "informe_agente.$": "$.Payload"
+      },
+      "ResultPath": "$.borrador_ia",
+      "Next": "ValidarDeterminista"
+    },
+    "ValidarDeterminista": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${LambdaValidadorArn}",
+        "Payload": {
+          "informe_agente.$": "$.borrador_ia.informe_agente",
+          "datos_fuente.$": "$.resultado_bd.datos_fuente"
+        }
+      },
+      "ResultSelector": {
+        "valido.$": "$.Payload.valido",
+        "estado_siguiente.$": "$.Payload.estado_siguiente",
+        "informe_validado.$": "$.Payload.informe_validado",
+        "errores.$": "$.Payload.errores"
+      },
+      "ResultPath": "$.validacion",
+      "Next": "EvaluarResultadoValidacion"
+    },
+    "EvaluarResultadoValidacion": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.validacion.valido",
+          "BooleanEquals": true,
+          "Next": "EsperarAprobacionHumana"
+        }
+      ],
+      "Default": "FallarPorValidacion"
+    },
+    "EsperarAprobacionHumana": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sqs:sendMessage.waitForTaskToken",
+      "TimeoutSeconds": 86400,
+      "Parameters": {
+        "QueueUrl": "${ColaRevisionHumanaUrl}",
+        "MessageBody": {
+          "task_token.$": "$$.Task.Token",
+          "job_id.$": "$.job_id",
+          "informe_validado.$": "$.validacion.informe_validado"
+        }
+      },
+      "ResultPath": "$.aprobacion",
+      "Next": "VerificarDecisionRevisor"
+    },
+    "VerificarDecisionRevisor": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.aprobacion.aprobado",
+          "BooleanEquals": true,
+          "Next": "GenerarPDFFinal"
+        }
+      ],
+      "Default": "RechazadoPorCumplimiento"
+    },
+    "GenerarPDFFinal": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${LambdaRenderPdfArn}",
+        "Payload": {
+          "job_id.$": "$.job_id",
+          "revisor.$": "$.aprobacion.revisor",
+          "informe_validado.$": "$.validacion.informe_validado"
+        }
+      },
+      "End": true
+    },
+    "FallarPorValidacion": {
+      "Type": "Fail",
+      "Error": "ValidationFailedError",
+      "Cause": "El informe generado por el agente no superó la validación determinista."
+    },
+    "RechazadoPorCumplimiento": {
+      "Type": "Fail",
+      "Error": "ComplianceRejectedError",
+      "Cause": "El informe fue rechazado durante la revisión humana."
+    }
+  }
+}

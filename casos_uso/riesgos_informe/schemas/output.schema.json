@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "InformeRiesgoJuntaDirectiva",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "metadatos",
+    "resumen_ejecutivo",
+    "indicadores_consolidados",
+    "hallazgos_por_categoria",
+    "recomendaciones_junta"
+  ],
+  "properties": {
+    "metadatos": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["empresa_hash", "ano", "mes_inicio", "mes_fin", "enfoque"],
+      "properties": {
+        "empresa_hash": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" },
+        "ano": { "type": "integer" },
+        "mes_inicio": { "type": "integer", "minimum": 1, "maximum": 12 },
+        "mes_fin": { "type": "integer", "minimum": 1, "maximum": 12 },
+        "enfoque": { "type": "string" }
+      }
+    },
+    "resumen_ejecutivo": {
+      "type": "string",
+      "minLength": 150,
+      "maxLength": 2500
+    },
+    "indicadores_consolidados": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total_registros_evaluados",
+        "total_alertas_extremas",
+        "monto_total_evaluado",
+        "calificacion_global_riesgo"
+      ],
+      "properties": {
+        "total_registros_evaluados": { "type": "integer", "minimum": 0 },
+        "total_alertas_extremas": { "type": "integer", "minimum": 0 },
+        "monto_total_evaluado": { "type": "number", "minimum": 0 },
+        "calificacion_global_riesgo": {
+          "type": "string",
+          "enum": ["Bajo", "Aceptable", "Moderado", "Alto", "Extremo"]
+        }
+      }
+    },
+    "hallazgos_por_categoria": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 15,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["categoria", "nivel_riesgo", "cantidad_alertas", "monto_asociado", "analisis"],
+        "properties": {
+          "categoria": { "type": "string", "minLength": 3, "maxLength": 120 },
+          "nivel_riesgo": { "type": "string", "enum": ["Bajo", "Aceptable", "Moderado", "Alto", "Extremo"] },
+          "cantidad_alertas": { "type": "integer", "minimum": 0 },
+          "monto_asociado": { "type": "number", "minimum": 0 },
+          "analisis": { "type": "string", "minLength": 40, "maxLength": 1200 }
+        }
+      }
+    },
+    "recomendaciones_junta": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 6,
+      "items": {
+        "type": "string",
+        "minLength": 30,
+        "maxLength": 600
+      }
+    }
+  }
+}
